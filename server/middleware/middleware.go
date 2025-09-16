@@ -65,20 +65,48 @@ func nullifyTokenCookies(w http.ResponseWriter, r *http.Request) {
 		HttpOnly: true,
 	}
 	http.SetCookie(w, &authCookie)
+
 	refreshCookie := http.Cookie{
 		Name:     "RefreshToken",
 		Value:    "",
 		Expires:  time.Now().Add(-1000 * time.Hour),
 		HttpOnly: true,
 	}
-	http.SetCookie(w, &refreshCookie)
+	RefreshCookie, refreshErr := r.Cookie("RefreshToken")
+
+	if refreshErr == http.ErrNoCookie {
+		return 
+	} else if refreshErr != nil {
+		log.Panic("Error retrieving refresh cookie:", refreshErr)
+		http.Error(w, http.StatusText(500), 500)
+	}
+	myJwt.RevokeToken(RefreshCookie.Value)
 
 }
 
-func setAuthRefreshCookies() {
+func setAuthRefreshCookies(w *http.ResponseWriter, authTokenString string) {
+	authCookie := http.Cookie{
+		Name:     "AuthToken",
+		Value:    authTokenString,
+		HttpOnly: true,
+	}
 
+	http.SetCookie(*w, &authCookie)
+	refreshCookie := http.Cookie{
+		Name:     "RefreshToken",
+		Value:    authTokenString,
+		HttpOnly: true,
+	}
+
+	http.SetCookie(*w, &refreshCookie)
 }
 
 func grabCsrfFromReq(r *http.Request) string {
+	csrfFrom := r.Header.Get("X-CSRF-Token")
 
+	if csrfFrom == "" {
+		return csrfFrom
+	} else {
+		return r.Header.Get("X-CSRF-Token")
+	}
 }
